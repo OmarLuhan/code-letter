@@ -1,0 +1,5 @@
+# Dependencias para ejecutar love_letter.py (incluye binario FFmpeg portable vía imageio-ffmpeg)
+# Versiones probadas en este entorno: numpy==2.5.5, pillow==13.0.0, imageio-ffmpeg==0.8.2
+numpy>=2.0.0
+pillow>=10.3.0
+imageio-ffmpeg>=0.5.1

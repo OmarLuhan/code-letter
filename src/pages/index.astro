@@ -1,0 +1,834 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout
+  title="coded a love letter"
+  description="Una carta en código con música sincronizada."
+>
+  <main class="stage">
+    <section
+      class="player-shell"
+      id="player-shell"
+      data-state="idle"
+      aria-label="Reproductor de carta en video"
+    >
+      <video
+        id="letter-video"
+        class="letter-video"
+        src="/letter-video.mp4"
+        playsinline
+        webkit-playsinline
+        preload="auto"
+        disablepictureinpicture
+      ></video>
+
+      <audio id="bg-music" preload="auto">
+        <source src="/music-clip.ogg" type="audio/ogg; codecs=opus" />
+        <source src="/music-clip.mp4" type="audio/mp4" />
+        <source src="/music-clip.mp3" type="audio/mpeg" />
+      </audio>
+
+      <!-- Portada inicial (desbloquea reproducción con sonido) -->
+      <div class="overlay overlay-start" id="start-overlay">
+        <div class="card-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="heart-icon" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </div>
+        <p class="eyebrow">coded a love letter</p>
+        <button
+          type="button"
+          class="action-btn"
+          id="start-btn"
+          aria-label="Abrir carta y reproducir con música"
+        >
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </span>
+          <span class="btn-label" id="start-btn-label">
+            Abrir carta
+          </span>
+        </button>
+      </div>
+
+      <!-- Overlay final con botón "Volver a ver" -->
+      <div class="overlay overlay-end" id="end-overlay" hidden>
+        <button
+          type="button"
+          class="action-btn"
+          id="replay-btn"
+          aria-label="Volver a ver desde el inicio"
+        >
+          <span class="btn-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </span>
+          <span>Volver a ver</span>
+        </button>
+      </div>
+
+      <!-- Indicador breve de buffering -->
+      <div
+        class="buffering-pill"
+        id="buffering-pill"
+        hidden
+        role="status"
+        aria-live="polite"
+      >
+        cargando…
+      </div>
+
+      <!-- Controles minimalistas sincronizados -->
+      <div
+        class="controls-bar"
+        id="controls-bar"
+        aria-label="Controles de reproducción"
+      >
+        <button
+          type="button"
+          class="icon-btn"
+          id="toggle-play-btn"
+          aria-label="Pausar"
+          aria-pressed="false"
+        >
+          <svg
+            class="icon-pause"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+          </svg>
+          <svg
+            class="icon-play"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </button>
+
+        <div class="progress-wrap">
+          <input
+            type="range"
+            id="seek-bar"
+            class="seek-bar"
+            min="0"
+            max="15"
+            step="0.05"
+            value="0"
+            aria-label="Progreso de reproducción"
+          />
+        </div>
+
+        <span class="time-label" id="time-label" aria-hidden="true">
+          0:00 / 0:15
+        </span>
+
+        <button
+          type="button"
+          class="icon-btn"
+          id="toggle-mute-btn"
+          aria-label="Silenciar música"
+          aria-pressed="false"
+        >
+          <svg
+            class="icon-vol-on"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg
+            class="icon-vol-off"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<script>
+  const shell = document.getElementById("player-shell") as HTMLElement;
+  const video = document.getElementById("letter-video") as HTMLVideoElement;
+  const audio = document.getElementById("bg-music") as HTMLAudioElement;
+
+  const startOverlay = document.getElementById("start-overlay") as HTMLElement;
+  const endOverlay = document.getElementById("end-overlay") as HTMLElement;
+  const bufferingPill = document.getElementById(
+    "buffering-pill",
+  ) as HTMLElement;
+  const startBtn = document.getElementById("start-btn") as HTMLButtonElement;
+  const startBtnLabel = document.getElementById(
+    "start-btn-label",
+  ) as HTMLElement;
+  const replayBtn = document.getElementById("replay-btn") as HTMLButtonElement;
+  const togglePlayBtn = document.getElementById(
+    "toggle-play-btn",
+  ) as HTMLButtonElement;
+  const toggleMuteBtn = document.getElementById(
+    "toggle-mute-btn",
+  ) as HTMLButtonElement;
+  const seekBar = document.getElementById("seek-bar") as HTMLInputElement;
+  const timeLabel = document.getElementById("time-label") as HTMLElement;
+
+  const DRIFT_TOLERANCE = 0.15;
+  const DEFAULT_DURATION = 15;
+  let isSeeking = false;
+  let wantPlaying = false;
+  let hideTimer: number | undefined;
+  let syncFrameId: number | undefined;
+  let audioFailed = false;
+
+  const formatTime = (sec: number): string => {
+    const clamped = Math.max(0, Number.isFinite(sec) ? sec : 0);
+    const total = Math.floor(clamped);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  };
+
+  const getDuration = (): number =>
+    Number.isFinite(video.duration) && video.duration > 0
+      ? video.duration
+      : DEFAULT_DURATION;
+
+  const updateUI = (): void => {
+    const dur = getDuration();
+    const cur = Math.min(dur, Math.max(0, video.currentTime || 0));
+    const pct = dur > 0 ? (cur / dur) * 100 : 0;
+
+    if (!isSeeking) {
+      seekBar.max = String(dur);
+      seekBar.value = String(cur);
+      seekBar.style.setProperty("--progress", `${pct}%`);
+    }
+    timeLabel.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+
+    const paused = video.paused;
+    togglePlayBtn.setAttribute("aria-label", paused ? "Reproducir" : "Pausar");
+    togglePlayBtn.setAttribute("aria-pressed", String(!paused));
+
+    const muted = audio.muted || audio.volume === 0 || audioFailed;
+    toggleMuteBtn.setAttribute(
+      "aria-label",
+      muted ? "Activar música" : "Silenciar música",
+    );
+    toggleMuteBtn.setAttribute("aria-pressed", String(muted));
+    shell.dataset.muted = String(muted);
+  };
+
+  const setState = (
+    state: "idle" | "loading" | "playing" | "paused" | "ended",
+  ): void => {
+    shell.dataset.state = state;
+    startOverlay.hidden = state !== "idle" && state !== "loading";
+    endOverlay.hidden = state !== "ended";
+    startBtn.disabled = state === "loading";
+    startBtnLabel.textContent =
+      state === "loading" ? "Cargando…" : "Abrir carta";
+    updateUI();
+  };
+
+  const showControlsTemporarily = (): void => {
+    shell.dataset.controls = "visible";
+    if (hideTimer !== undefined) window.clearTimeout(hideTimer);
+    if (shell.dataset.state === "playing") {
+      hideTimer = window.setTimeout(() => {
+        if (shell.dataset.state === "playing") {
+          shell.dataset.controls = "hidden";
+        }
+      }, 2200);
+    }
+  };
+
+  const stopSyncLoop = (): void => {
+    if (syncFrameId !== undefined) {
+      cancelAnimationFrame(syncFrameId);
+      syncFrameId = undefined;
+    }
+  };
+
+  const runSyncLoop = (): void => {
+    stopSyncLoop();
+    const tick = (): void => {
+      if (!wantPlaying || video.paused || video.ended) {
+        syncFrameId = undefined;
+        return;
+      }
+      if (!audioFailed && !audio.paused && !isSeeking) {
+        const drift = Math.abs(audio.currentTime - video.currentTime);
+        if (
+          drift > DRIFT_TOLERANCE &&
+          video.currentTime < (audio.duration || DEFAULT_DURATION)
+        ) {
+          audio.currentTime = video.currentTime;
+        }
+      }
+      updateUI();
+      syncFrameId = requestAnimationFrame(tick);
+    };
+    syncFrameId = requestAnimationFrame(tick);
+  };
+
+  const startBoth = async (fromZero: boolean): Promise<void> => {
+    wantPlaying = true;
+    bufferingPill.hidden =
+      video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
+
+    if (fromZero) {
+      video.currentTime = 0;
+      if (!audio.error) {
+        audio.currentTime = 0;
+      }
+    } else if (
+      !audio.error &&
+      Math.abs(audio.currentTime - video.currentTime) > 0.05
+    ) {
+      audio.currentTime = video.currentTime;
+    }
+
+    // Inicia ambos medios sincrónicamente dentro del gesto del usuario (clave para iOS/Safari)
+    const videoPromise = video.play();
+    const audioPromise = audio.error ? Promise.resolve() : audio.play();
+
+    const [videoResult, audioResult] = await Promise.allSettled([
+      videoPromise,
+      audioPromise,
+    ]);
+
+    if (audioResult.status === "rejected") {
+      const reason = audioResult.reason as { name?: string } | undefined;
+      audioFailed = Boolean(
+        audio.error || reason?.name === "NotSupportedError",
+      );
+    } else {
+      audioFailed = Boolean(audio.error);
+    }
+
+    if (videoResult.status === "fulfilled") {
+      bufferingPill.hidden = true;
+      setState("playing");
+      showControlsTemporarily();
+      runSyncLoop();
+    } else {
+      wantPlaying = false;
+      bufferingPill.hidden = true;
+      setState("idle");
+    }
+  };
+
+  const pauseBoth = (): void => {
+    wantPlaying = false;
+    stopSyncLoop();
+    video.pause();
+    audio.pause();
+    bufferingPill.hidden = true;
+    if (shell.dataset.state !== "ended" && shell.dataset.state !== "idle") {
+      setState("paused");
+      shell.dataset.controls = "visible";
+    }
+  };
+
+  const togglePlayback = (): void => {
+    const state = shell.dataset.state;
+    if (state === "idle" || state === "ended") {
+      void startBoth(true);
+    } else if (video.paused) {
+      void startBoth(false);
+    } else {
+      pauseBoth();
+    }
+  };
+
+  const toggleMute = (): void => {
+    audio.muted = !audio.muted;
+    updateUI();
+    showControlsTemporarily();
+  };
+
+  // Acciones principales
+  startBtn.addEventListener("click", () => {
+    void startBoth(true);
+  });
+
+  replayBtn.addEventListener("click", () => {
+    void startBoth(true);
+  });
+
+  togglePlayBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    togglePlayback();
+  });
+
+  toggleMuteBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleMute();
+  });
+
+  video.addEventListener("click", () => {
+    const state = shell.dataset.state;
+    if (state === "playing" || state === "paused") {
+      togglePlayback();
+    }
+  });
+
+  // Barra de progreso / seek sincronizado
+  seekBar.addEventListener("input", () => {
+    isSeeking = true;
+    const target = Number(seekBar.value);
+    const dur = getDuration();
+    seekBar.style.setProperty(
+      "--progress",
+      `${dur > 0 ? (target / dur) * 100 : 0}%`,
+    );
+    timeLabel.textContent = `${formatTime(target)} / ${formatTime(dur)}`;
+    video.currentTime = target;
+    if (!audioFailed) {
+      audio.currentTime = target;
+    }
+    showControlsTemporarily();
+  });
+
+  seekBar.addEventListener("change", () => {
+    isSeeking = false;
+    const target = Number(seekBar.value);
+    video.currentTime = target;
+    if (!audioFailed) {
+      audio.currentTime = target;
+    }
+    if (shell.dataset.state === "ended" && target < getDuration() - 0.1) {
+      audio.pause();
+      setState("paused");
+    }
+    updateUI();
+  });
+
+  // Eventos de medios para mantener sincronía y buffering coordinado
+  video.addEventListener("loadedmetadata", updateUI);
+  video.addEventListener("timeupdate", updateUI);
+  audio.addEventListener("error", () => {
+    audioFailed = true;
+    updateUI();
+  });
+
+  video.addEventListener("waiting", () => {
+    if (wantPlaying) {
+      bufferingPill.hidden = false;
+      if (!audio.paused) audio.pause();
+    }
+  });
+
+  video.addEventListener("playing", () => {
+    bufferingPill.hidden = true;
+    if (wantPlaying && !audioFailed && audio.paused && !video.ended) {
+      audio.currentTime = video.currentTime;
+      audio.play().catch(() => {});
+    }
+    runSyncLoop();
+  });
+
+  video.addEventListener("ended", () => {
+    wantPlaying = false;
+    stopSyncLoop();
+    // Deja sonar el resto del clip de audio (+3 s con fade-out) hasta terminar
+    bufferingPill.hidden = true;
+    seekBar.value = String(getDuration());
+    seekBar.style.setProperty("--progress", "100%");
+    setState("ended");
+    shell.dataset.controls = "visible";
+  });
+
+  audio.addEventListener("ended", updateUI);
+
+  // Mostrar controles al mover el cursor / tocar
+  shell.addEventListener("pointermove", showControlsTemporarily);
+  shell.addEventListener("pointerdown", showControlsTemporarily);
+  shell.addEventListener("focusin", showControlsTemporarily);
+
+  // Atajos de teclado
+  window.addEventListener("keydown", (e) => {
+    if (
+      e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLButtonElement
+    ) {
+      if (e.code === "KeyM") {
+        e.preventDefault();
+        toggleMute();
+      }
+      return;
+    }
+    if (e.code === "Space") {
+      e.preventDefault();
+      togglePlayback();
+    } else if (e.code === "KeyM") {
+      e.preventDefault();
+      toggleMute();
+    } else if (
+      e.code === "KeyR" &&
+      (shell.dataset.state === "ended" || shell.dataset.state === "paused")
+    ) {
+      e.preventDefault();
+      void startBoth(true);
+    }
+  });
+
+  updateUI();
+</script>
+
+<style>
+  .stage {
+    width: 100%;
+    height: 100dvh;
+    display: grid;
+    place-items: center;
+    background: #000000;
+    padding: 0;
+  }
+
+  .player-shell {
+    position: relative;
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: 100vw;
+    aspect-ratio: 9 / 16;
+    background: #000000;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (max-aspect-ratio: 9 / 16) {
+    .player-shell {
+      width: 100vw;
+      height: auto;
+      max-height: 100dvh;
+    }
+  }
+
+  .letter-video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000000;
+    cursor: pointer;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.1rem;
+    padding: 1.5rem;
+    text-align: center;
+    z-index: 10;
+    transition: opacity 0.35s ease;
+  }
+
+  .overlay[hidden] {
+    display: none;
+  }
+
+  .overlay-start {
+    background: radial-gradient(
+      circle at 50% 48%,
+      rgba(16, 4, 6, 0.78),
+      rgba(0, 0, 0, 0.94) 72%
+    );
+  }
+
+  .overlay-end {
+    background: radial-gradient(
+      circle at 50% 50%,
+      rgba(0, 0, 0, 0.48),
+      rgba(0, 0, 0, 0.78) 78%
+    );
+  }
+
+  .card-badge {
+    width: 3rem;
+    height: 3rem;
+    display: grid;
+    place-items: center;
+    color: var(--crimson);
+    filter: drop-shadow(0 0 18px var(--crimson-glow));
+    animation: gentle-pulse 2.6s ease-in-out infinite;
+  }
+
+  .heart-icon {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+
+  .eyebrow {
+    margin: 0;
+    font-size: clamp(0.88rem, 2.4vw, 1rem);
+    letter-spacing: 0.08em;
+    color: var(--parchment);
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: var(--parchment-muted);
+  }
+
+  .action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0.78rem 1.45rem;
+    border: 1px solid rgba(223, 212, 195, 0.28);
+    border-radius: 999px;
+    background: rgba(196, 26, 40, 0.9);
+    color: #fff6ee;
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 0 28px var(--crimson-glow);
+    transition:
+      transform 0.18s ease,
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+
+  .action-btn:hover {
+    background: var(--crimson-hover);
+    border-color: rgba(255, 246, 238, 0.45);
+    box-shadow: 0 0 36px rgba(224, 40, 56, 0.52);
+    transform: translateY(-1px);
+  }
+
+  .action-btn:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .action-btn:disabled {
+    opacity: 0.7;
+    cursor: wait;
+  }
+
+  .action-btn:focus-visible,
+  .icon-btn:focus-visible,
+  .seek-bar:focus-visible {
+    outline: 2px solid var(--parchment);
+    outline-offset: 3px;
+  }
+
+  .btn-icon {
+    display: inline-flex;
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  .btn-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .buffering-pill {
+    position: absolute;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.72);
+    border: 1px solid var(--border-subtle);
+    color: var(--parchment);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    z-index: 12;
+  }
+
+  .buffering-pill[hidden] {
+    display: none;
+  }
+
+  .controls-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 1.5rem 0.85rem calc(0.85rem + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0));
+    z-index: 11;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .player-shell[data-state="paused"] .controls-bar,
+  .player-shell[data-state="playing"][data-controls="visible"] .controls-bar,
+  .player-shell[data-state="ended"] .controls-bar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .player-shell[data-state="idle"] .controls-bar,
+  .player-shell[data-state="loading"] .controls-bar {
+    display: none;
+  }
+
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--parchment);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      background-color 0.16s ease,
+      color 0.16s ease;
+  }
+
+  .icon-btn:hover {
+    background: rgba(223, 212, 195, 0.12);
+    color: #fff6ee;
+  }
+
+  .icon-btn svg {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  .player-shell[data-state="playing"] .icon-play,
+  .player-shell:not([data-state="playing"]) .icon-pause {
+    display: none;
+  }
+
+  .player-shell[data-muted="true"] .icon-vol-on,
+  .player-shell:not([data-muted="true"]) .icon-vol-off {
+    display: none;
+  }
+
+  .progress-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .seek-bar {
+    --progress: 0%;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      var(--crimson) 0%,
+      var(--crimson) var(--progress),
+      rgba(223, 212, 195, 0.24) var(--progress),
+      rgba(223, 212, 195, 0.24) 100%
+    );
+    cursor: pointer;
+    outline: none;
+  }
+
+  .seek-bar::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--parchment);
+    border: 2px solid #000000;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+
+  .seek-bar::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--parchment);
+    border: 2px solid #000000;
+    cursor: pointer;
+  }
+
+  .seek-bar:hover::-webkit-slider-thumb {
+    transform: scale(1.2);
+  }
+
+  .time-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
+    color: var(--parchment-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  @keyframes gentle-pulse {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.92;
+    }
+    50% {
+      transform: scale(1.06);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card-badge {
+      animation: none;
+    }
+    .overlay,
+    .controls-bar,
+    .action-btn,
+    .icon-btn {
+      transition: none;
+    }
+  }
+</style>
